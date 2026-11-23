@@ -1,0 +1,6 @@
+*.o
+urgences_app
+test_backend
+data/*.dat
+data/*.txt
+.DS_Store
