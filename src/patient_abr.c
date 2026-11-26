@@ -61,3 +61,53 @@ int taille_arbre_patients(ArbrePatient arbre) {
     }
     return 1 + taille_arbre_patients(arbre->gauche) + taille_arbre_patients(arbre->droite);
 }
+
+/* Trouve le noeud de cle minimale dans un sous-arbre (cas 3 de suppression) */
+static NoeudPatient *minimum_abr(ArbrePatient arbre) {
+    NoeudPatient *courant = arbre;
+    while (courant != NULL && courant->gauche != NULL) {
+        courant = courant->gauche;
+    }
+    return courant;
+}
+
+/* Suppression ABR gerant les 3 cas du cours (feuille, 1 fils, 2 fils) */
+ArbrePatient supprimer_patient(ArbrePatient arbre, int id, int *supprime) {
+    if (arbre == NULL) {
+        return NULL;
+    }
+    if (id < arbre->data.id) {
+        arbre->gauche = supprimer_patient(arbre->gauche, id, supprime);
+    } else if (id > arbre->data.id) {
+        arbre->droite = supprimer_patient(arbre->droite, id, supprime);
+    } else {
+        if (supprime != NULL) {
+            *supprime = 1;
+        }
+        /* Cas 1 et 2 : feuille ou un seul fils */
+        if (arbre->gauche == NULL) {
+            NoeudPatient *tmp = arbre->droite;
+            free(arbre);
+            return tmp;
+        } else if (arbre->droite == NULL) {
+            NoeudPatient *tmp = arbre->gauche;
+            free(arbre);
+            return tmp;
+        }
+        /* Cas 3 : deux fils -> on remplace par le minimum du sous-arbre droit */
+        NoeudPatient *succ = minimum_abr(arbre->droite);
+        arbre->data = succ->data;
+        arbre->droite = supprimer_patient(arbre->droite, succ->data.id, NULL);
+    }
+    return arbre;
+}
+
+/* Liberation post-ordre (G-D-N) */
+void liberer_arbre_patients(ArbrePatient arbre) {
+    if (arbre == NULL) {
+        return;
+    }
+    liberer_arbre_patients(arbre->gauche);
+    liberer_arbre_patients(arbre->droite);
+    free(arbre);
+}
