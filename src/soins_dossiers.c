@@ -134,3 +134,36 @@ void liberer_dossiers(NoeudDossier **liste) {
     }
     *liste = NULL;
 }
+
+Statistiques calculer_statistiques(const SystemeUrgences *sys) {
+    Statistiques st;
+    memset(&st, 0, sizeof(Statistiques));
+
+    st.total_patients = taille_arbre_patients(sys->patients);
+    int i;
+    for (i = 0; i < NB_PRIORITES; i++) {
+        st.en_attente_par_prio[i] = sys->files[i].taille;
+        st.en_attente_total += sys->files[i].taille;
+    }
+
+    double somme_attente_sec = 0.0;
+    int nb_attentes = 0;
+    NoeudDossier *cur = sys->dossiers;
+    while (cur != NULL) {
+        if (cur->data.statut == STATUT_EN_COURS) {
+            st.en_cours++;
+        } else if (cur->data.statut == STATUT_TERMINE) {
+            st.termines++;
+        }
+        if (cur->data.heure_debut_soin >= cur->data.heure_arrivee) {
+            somme_attente_sec += difftime(cur->data.heure_debut_soin, cur->data.heure_arrivee);
+            nb_attentes++;
+        }
+        cur = cur->suivant;
+    }
+
+    if (nb_attentes > 0) {
+        st.temps_attente_moyen_min = (somme_attente_sec / 60.0) / (double)nb_attentes;
+    }
+    return st;
+}
