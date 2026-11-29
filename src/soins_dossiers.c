@@ -167,3 +167,147 @@ Statistiques calculer_statistiques(const SystemeUrgences *sys) {
     }
     return st;
 }
+
+/* Ecriture en parcours prefixe (N-G-D) pour conserver la forme de l'ABR au rechargement */
+static void ecrire_abr_prefixe(ArbrePatient arbre, FILE *f) {
+    if (arbre == NULL) {
+        return;
+    }
+    fwrite(&arbre->data, sizeof(Patient), 1, f);
+    ecrire_abr_prefixe(arbre->gauche, f);
+    ecrire_abr_prefixe(arbre->droite, f);
+}
+
+int sauvegarder_donnees_bin(const SystemeUrgences *sys, const char *chemin_patients, const char *chemin_dossiers) {
+    FILE *fp = fopen(chemin_patients, "wb");
+    if (fp == NULL) {
+        return 0;
+    }
+    int nb_p = taille_arbre_patients(sys->patients);
+    fwrite(&nb_p, sizeof(int), 1, fp);
+    ecrire_abr_prefixe(sys->patients, fp);
+    fclose(fp);
+
+    FILE *fd = fopen(chemin_dossiers, "wb");
+    if (fd == NULL) {
+        return 0;
+    }
+    int nb_d = 0;
+    NoeudDossier *cur = sys->dossiers;
+    while (cur != NULL) {
+        nb_d++;
+        cur = cur->suivant;
+    }
+    fwrite(&nb_d, sizeof(int), 1, fd);
+    cur = sys->dossiers;
+    while (cur != NULL) {
+        fwrite(&cur->data, sizeof(Dossier), 1, fd);
+        cur = cur->suivant;
+    }
+    fclose(fd);
+    return 1;
+}
+
+int charger_donnees_bin(SystemeUrgences *sys, const char *chemin_patients, const char *chemin_dossiers) {
+    int charge = 0;
+
+    FILE *fp = fopen(chemin_patients, "rb");
+    if (fp != NULL) {
+        int nb_p = 0, i;
+        if (fread(&nb_p, sizeof(int), 1, fp) == 1) {
+            for (i = 0; i < nb_p; i++) {
+                Patient p;
+                if (fread(&p, sizeof(Patient), 1, fp) == 1) {
+                    sys->patients = inserer_patient(sys->patients, p);
+                    if (p.id >= sys->prochain_id_patient) {
+                        sys->prochain_id_patient = p.id + 1;
+                    }
+                }
+            }
+            charge = 1;
+        }
+        fclose(fp);
+    }
+
+    FILE *fd = fopen(chemin_dossiers, "rb");
+    if (fd != NULL) {
+        int nb_d = 0, i;
+        if (fread(&nb_d, sizeof(int), 1, fd) == 1) {
+            for (i = 0; i < nb_d; i++) {
+                Dossier d;
+                if (fread(&d, sizeof(Dossier), 1, fd) == 1) {
+                    ajouter_dossier(&sys->dossiers, d);
+                    if (d.id_dossier >= sys->prochain_id_dossier) {
+                        sys->prochain_id_dossier = d.id_dossier + 1;
+                    }
+                    if (d.id_admission >= sys->prochain_id_admission) {
+                        sys->prochain_id_admission = d.id_admission + 1;
+                    }
+                    /* Si un soin etait en cours, on re-marque le box comme occupe */
+                    if (d.statut == STATUT_EN_COURS) {
+                        int b;
+                        for (b = 0; b < MAX_BOXES; b++) {
+                            if (sys->boxes[b].id_box == d.id_box) {
+                                affecter_box(&sys->boxes[b], d.id_dossier, d.id_patient);
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        fclose(fd);
+    }
+
+    return charge;
+}
+
+int exporter_rapport_txt(const SystemeUrgences *sys, const char *chemin_rapport) {
+    FILE *f = fopen(chemin_rapport, "w");
+    if (f == NULL) {
+        return 0;
+    }
+
+    Statistiques st = calculer_statistiques(sys);
+    int niveau_alerte = 0;
+    float sat = calculer_saturation(sys->files, sys->boxes, MAX_BOXES, &niveau_alerte);
+    const char *etat = (niveau_alerte == 2) ? "CRITIQUE" : (niveau_alerte == 1 ? "TENDU" : "NORMAL");
+
+    time_t now = time(NULL);
+    fprintf(f, "========================================================\n");
+    fprintf(f, "   RAPPORT D'ACTIVITE - SERVICE DES URGENCES (ENSI)\n");
+    fprintf(f, "========================================================\n");
+    fprintf(f, "Date de generation     : %s", ctime(&now));
+    fprintf(f, "Etat du service        : %s (Saturation : %.1f%%)\n\n", etat, sat);
+
+    fprintf(f, "--- INDICATEURS CLES ---\n");
+    fprintf(f, "Patients enregistres   : %d\n", st.total_patients);
+    fprintf(f, "Patients en attente    : %d (P1:%d | P2:%d | P3:%d | P4:%d)\n",
+            st.en_attente_total,
+            st.en_attente_par_prio[0], st.en_attente_par_prio[1],
+            st.en_attente_par_prio[2], st.en_attente_par_prio[3]);
+    fprintf(f, "Soins en cours         : %d / %d box occupes\n",
+            st.en_cours, compter_boxes_occupes(sys->boxes, MAX_BOXES));
+    fprintf(f, "Dossiers termines      : %d\n", st.termines);
+    fprintf(f, "Temps d'attente moyen  : %.1f min\n\n", st.temps_attente_moyen_min);
+
+    fprintf(f, "--- HISTORIQUE DES DOSSIERS ---\n");
+    NoeudDossier *cur = sys->dossiers;
+    if (cur == NULL) {
+        fprintf(f, "(Aucun dossier enregistre)\n");
+    }
+    while (cur != NULL) {
+        NoeudPatient *np = rechercher_patient(sys->patients, cur->data.id_patient);
+        const char *nom = np ? np->data.nom : "Inconnu";
+        const char *prenom = np ? np->data.prenom : "";
+        fprintf(f, "#%d | Patient: %s %s (ID:%d) | %s | Box %d | %s | Dr: %s | Diag: %s\n",
+                cur->data.id_dossier, nom, prenom, cur->data.id_patient,
+                priorite_label(cur->data.priorite), cur->data.id_box,
+                cur->data.statut == STATUT_TERMINE ? "TERMINE" : "EN COURS",
+                cur->data.medecin, cur->data.diagnostic);
+        cur = cur->suivant;
+    }
+
+    fclose(f);
+    return 1;
+}
