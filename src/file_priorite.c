@@ -90,3 +90,65 @@ void liberer_files_urgence(FileUrgence files[NB_PRIORITES]) {
         files[i].taille = 0;
     }
 }
+
+/* Replace une admission en tete de file (utilise lors d'un Undo) */
+int enfiler_en_tete(FileUrgence files[NB_PRIORITES], Admission adm) {
+    int idx = (int)adm.priorite - 1;
+    if (idx < 0 || idx >= NB_PRIORITES) {
+        return 0;
+    }
+    NoeudFile *n = (NoeudFile *)malloc(sizeof(NoeudFile));
+    if (n == NULL) {
+        return 0;
+    }
+    n->data = adm;
+    n->suivant = files[idx].tete;
+    files[idx].tete = n;
+    if (files[idx].queue == NULL) {
+        files[idx].queue = n;
+    }
+    files[idx].taille++;
+    return 1;
+}
+
+/* Verifie si un patient est deja present dans l'une des 4 files d'attente */
+int patient_est_en_attente(const FileUrgence files[NB_PRIORITES], int id_patient) {
+    int i;
+    for (i = 0; i < NB_PRIORITES; i++) {
+        NoeudFile *cur = files[i].tete;
+        while (cur != NULL) {
+            if (cur->data.id_patient == id_patient) {
+                return 1;
+            }
+            cur = cur->suivant;
+        }
+    }
+    return 0;
+}
+
+/* Supprime une admission precise (utile pour l'annulation Undo) */
+int retirer_admission_par_id(FileUrgence files[NB_PRIORITES], int id_admission) {
+    int i;
+    for (i = 0; i < NB_PRIORITES; i++) {
+        NoeudFile *prec = NULL;
+        NoeudFile *cur = files[i].tete;
+        while (cur != NULL) {
+            if (cur->data.id_admission == id_admission) {
+                if (prec == NULL) {
+                    files[i].tete = cur->suivant;
+                } else {
+                    prec->suivant = cur->suivant;
+                }
+                if (cur == files[i].queue) {
+                    files[i].queue = prec;
+                }
+                files[i].taille--;
+                free(cur);
+                return 1;
+            }
+            prec = cur;
+            cur = cur->suivant;
+        }
+    }
+    return 0;
+}
