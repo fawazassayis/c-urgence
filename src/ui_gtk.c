@@ -3,6 +3,7 @@
 #include <string.h>
 #include "ui_gtk.h"
 #include "patient_abr.h"
+#include "file_priorite.h"
 
 typedef struct {
     SystemeUrgences *sys;
@@ -10,6 +11,8 @@ typedef struct {
     GtkListStore *store_patients;
     GtkWidget *tree_patients;
     GtkWidget *ent_p_nom, *ent_p_prenom, *spin_p_age, *ent_p_tel, *ent_p_sang, *ent_p_ant;
+    GtkListStore *store_file;
+    GtkWidget *spin_adm_pid, *combo_adm_prio, *ent_adm_motif;
 } AppUI;
 
 static void ajouter_colonne_texte(GtkWidget *tree, const char *titre, int col_id) {
