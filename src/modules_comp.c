@@ -93,3 +93,85 @@ int compter_boxes_occupes(const BoxSoins boxes[], int nb_boxes) {
     }
     return n;
 }
+
+/*
+ * Module complementaire 1 : Escalade automatique des priorites (anti-famine).
+ * En mode reel : P4->P3 apres 30 min, P3->P2 apres 20 min, P2->P1 apres 10 min.
+ * En mode demo : 20s, 15s, 10s pour observer l'escalade en direct.
+ */
+int verifier_et_escalader(FileUrgence files[NB_PRIORITES], time_t maintenant, int mode_demo) {
+    const double seuils_reel[NB_PRIORITES] = {0.0, 600.0, 1200.0, 1800.0};
+    const double seuils_demo[NB_PRIORITES] = {0.0, 10.0,  15.0,   20.0};
+    const double *seuils = mode_demo ? seuils_demo : seuils_reel;
+
+    int nb_escalades = 0;
+    int i;
+    /* On parcourt de P2 (idx 1) a P4 (idx 3) */
+    for (i = 1; i < NB_PRIORITES; i++) {
+        NoeudFile *prec = NULL;
+        NoeudFile *cur = files[i].tete;
+        while (cur != NULL) {
+            NoeudFile *suiv = cur->suivant;
+            double attente = difftime(maintenant, cur->data.heure_arrivee);
+            if (attente >= seuils[i]) {
+                /* On detache le noeud de la file i */
+                if (prec == NULL) {
+                    files[i].tete = suiv;
+                } else {
+                    prec->suivant = suiv;
+                }
+                if (cur == files[i].queue) {
+                    files[i].queue = prec;
+                }
+                files[i].taille--;
+
+                /* On le transfere dans la file de priorite superieure (i - 1) */
+                cur->data.priorite = (Priorite)i; /* car idx i correspond a P(i+1), donc P(i) */
+                cur->data.escalade = 1;
+                cur->data.heure_arrivee = maintenant; /* reset chrono pour le niveau suivant */
+                cur->suivant = NULL;
+
+                if (files[i - 1].queue != NULL) {
+                    files[i - 1].queue->suivant = cur;
+                } else {
+                    files[i - 1].tete = cur;
+                }
+                files[i - 1].queue = cur;
+                files[i - 1].taille++;
+                nb_escalades++;
+            } else {
+                prec = cur;
+            }
+            cur = suiv;
+        }
+    }
+    return nb_escalades;
+}
+
+/*
+ * Calcule l'indice de saturation global (0% a 100%) combinant
+ * l'occupation des box (60%) et la charge des files d'attente (40%).
+ * niveau_alerte : 0 = NORMAL (<60%), 1 = TENDU (60-85%), 2 = CRITIQUE (>85%).
+ */
+float calculer_saturation(const FileUrgence files[NB_PRIORITES], const BoxSoins boxes[], int nb_boxes, int *niveau_alerte) {
+    int occupes = compter_boxes_occupes(boxes, nb_boxes);
+    int attente = compter_total_attente(files);
+
+    float ratio_box = (nb_boxes > 0) ? ((float)occupes / (float)nb_boxes) : 0.0f;
+    float ratio_file = (float)attente / 10.0f; /* 10 patients en attente = charge file max */
+    if (ratio_file > 1.0f) ratio_file = 1.0f;
+
+    float sat = (ratio_box * 60.0f) + (ratio_file * 40.0f);
+    if (sat > 100.0f) sat = 100.0f;
+
+    if (niveau_alerte != NULL) {
+        if (sat >= 85.0f || files[0].taille >= 3) {
+            *niveau_alerte = 2; /* CRITIQUE */
+        } else if (sat >= 60.0f) {
+            *niveau_alerte = 1; /* TENDU */
+        } else {
+            *niveau_alerte = 0; /* NORMAL */
+        }
+    }
+    return sat;
+}
