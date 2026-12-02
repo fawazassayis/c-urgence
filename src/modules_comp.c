@@ -175,3 +175,81 @@ float calculer_saturation(const FileUrgence files[NB_PRIORITES], const BoxSoins 
     }
     return sat;
 }
+
+/* --- Pile LIFO (liste simplement chainee) pour l'annulation Undo --- */
+void pile_init(PileActions *p) {
+    p->sommet = NULL;
+    p->taille = 0;
+}
+
+int pile_push(PileActions *p, ActionUndo action) {
+    NoeudPile *n = (NoeudPile *)malloc(sizeof(NoeudPile));
+    if (n == NULL) {
+        return 0;
+    }
+    n->action = action;
+    n->suivant = p->sommet;
+    p->sommet = n;
+    p->taille++;
+    return 1;
+}
+
+int pile_pop(PileActions *p, ActionUndo *out) {
+    if (p->sommet == NULL) {
+        return 0;
+    }
+    NoeudPile *n = p->sommet;
+    if (out != NULL) {
+        *out = n->action;
+    }
+    p->sommet = n->suivant;
+    p->taille--;
+    free(n);
+    return 1;
+}
+
+void pile_liberer(PileActions *p) {
+    ActionUndo tmp;
+    while (pile_pop(p, &tmp)) {
+        /* Liberation progressive */
+    }
+}
+
+/* Annule la derniere action reversible (admission ou mise en soin en cours) */
+int annuler_derniere_action(SystemeUrgences *sys, char *message_out, int taille_msg) {
+    ActionUndo act;
+    if (!pile_pop(&sys->pile_undo, &act)) {
+        if (message_out) snprintf(message_out, taille_msg, "Aucune action a annuler.");
+        return 0;
+    }
+
+    if (act.type == ACTION_ADMISSION) {
+        if (retirer_admission_par_id(sys->files, act.admission.id_admission)) {
+            if (message_out) {
+                snprintf(message_out, taille_msg, "Admission #%d annulee et retiree de la file.", act.admission.id_admission);
+            }
+            return 1;
+        }
+        if (message_out) {
+            snprintf(message_out, taille_msg, "Impossible d'annuler : admission #%d deja prise en charge.", act.admission.id_admission);
+        }
+        return 0;
+    } else if (act.type == ACTION_PRISE_SOIN) {
+        NoeudDossier *nd = trouver_dossier(sys->dossiers, act.id_dossier);
+        if (nd == NULL || nd->data.statut != STATUT_EN_COURS) {
+            if (message_out) {
+                snprintf(message_out, taille_msg, "Impossible d'annuler : le dossier #%d est deja termine.", act.id_dossier);
+            }
+            return 0;
+        }
+        liberer_box(sys->boxes, MAX_BOXES, act.id_box);
+        supprimer_dossier_par_id(&sys->dossiers, act.id_dossier);
+        enfiler_en_tete(sys->files, act.admission);
+        if (message_out) {
+            snprintf(message_out, taille_msg, "Prise en charge #%d annulee : patient replace en tete de file.", act.id_dossier);
+        }
+        return 1;
+    }
+
+    return 0;
+}
