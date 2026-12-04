@@ -807,7 +807,7 @@ static void on_activate(GtkApplication *app, gpointer user_data) {
     gtk_box_pack_start(GTK_BOX(root), ui->lbl_status, FALSE, FALSE, 0);
 
     rafraichir_tout(ui);
-    /* Timer auto ajoute au commit suivant */
+    ui->timer_id = g_timeout_add_seconds(5, on_timer_tick, ui);
     gtk_widget_show_all(ui->window);
 }
 
