@@ -106,14 +106,14 @@ int verifier_et_escalader(FileUrgence files[NB_PRIORITES], time_t maintenant, in
 
     int nb_escalades = 0;
     int i;
-    /* On parcourt de P2 (idx 1) a P4 (idx 3) */
+    /* On parcourt de P2 (idx 1) a P4 (idx 3) en securisant les pointeurs tete/queue */
     for (i = 1; i < NB_PRIORITES; i++) {
         NoeudFile *prec = NULL;
         NoeudFile *cur = files[i].tete;
         while (cur != NULL) {
             NoeudFile *suiv = cur->suivant;
             double attente = difftime(maintenant, cur->data.heure_arrivee);
-            if (attente >= seuils[i]) {
+            if (attente >= seuils[i] && seuils[i] > 0.0) {
                 /* On detache le noeud de la file i */
                 if (prec == NULL) {
                     files[i].tete = suiv;
