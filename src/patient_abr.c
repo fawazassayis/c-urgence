@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include "patient_abr.h"
 
+/* Alloue un nouveau noeud feuille pour stocker un patient */
 NoeudPatient *creer_noeud_patient(Patient p) {
     NoeudPatient *n = (NoeudPatient *)malloc(sizeof(NoeudPatient));
     if (n == NULL) {
@@ -12,7 +13,7 @@ NoeudPatient *creer_noeud_patient(Patient p) {
     return n;
 }
 
-/* Insertion recursive classique dans un ABR (cle = id du patient) */
+/* Insertion recursive classique dans l'ABR : on compare sur l'id du patient */
 ArbrePatient inserer_patient(ArbrePatient arbre, Patient p) {
     if (arbre == NULL) {
         return creer_noeud_patient(p);
@@ -22,10 +23,11 @@ ArbrePatient inserer_patient(ArbrePatient arbre, Patient p) {
     } else if (p.id > arbre->data.id) {
         arbre->droite = inserer_patient(arbre->droite, p);
     }
-    /* Si meme ID, on ignore pour eviter les doublons */
+    /* Si l'id existe deja on ne fait rien pour eviter les doublons */
     return arbre;
 }
 
+/* Cherche un patient par son id en descendant a gauche ou a droite */
 NoeudPatient *rechercher_patient(ArbrePatient arbre, int id) {
     if (arbre == NULL || arbre->data.id == id) {
         return arbre;
@@ -36,6 +38,7 @@ NoeudPatient *rechercher_patient(ArbrePatient arbre, int id) {
     return rechercher_patient(arbre->droite, id);
 }
 
+/* Met a jour les infos d'un patient existant (on garde le meme id) */
 int modifier_patient(ArbrePatient arbre, Patient p) {
     NoeudPatient *n = rechercher_patient(arbre, p.id);
     if (n == NULL) {
@@ -45,7 +48,7 @@ int modifier_patient(ArbrePatient arbre, Patient p) {
     return 1;
 }
 
-/* Parcours infixe (G-N-D) pour obtenir les patients tries par ID croissant */
+/* Parcours infixe (Gauche - Noeud - Droite) : ca sort les patients tries par id croissant */
 void parcours_infixe_patients(ArbrePatient arbre, PatientCallback cb, void *user_data) {
     if (arbre == NULL || cb == NULL) {
         return;
@@ -55,6 +58,7 @@ void parcours_infixe_patients(ArbrePatient arbre, PatientCallback cb, void *user
     parcours_infixe_patients(arbre->droite, cb, user_data);
 }
 
+/* Compte le nombre total de patients dans l'arbre */
 int taille_arbre_patients(ArbrePatient arbre) {
     if (arbre == NULL) {
         return 0;
@@ -62,7 +66,7 @@ int taille_arbre_patients(ArbrePatient arbre) {
     return 1 + taille_arbre_patients(arbre->gauche) + taille_arbre_patients(arbre->droite);
 }
 
-/* Trouve le noeud de cle minimale dans un sous-arbre (cas 3 de suppression) */
+/* Renvoie le plus petit noeud d'un sous-arbre (toujours tout a gauche) */
 static NoeudPatient *minimum_abr(ArbrePatient arbre) {
     NoeudPatient *courant = arbre;
     while (courant != NULL && courant->gauche != NULL) {
@@ -71,8 +75,11 @@ static NoeudPatient *minimum_abr(ArbrePatient arbre) {
     return courant;
 }
 
-/* Suppression ABR gerant les 3 cas du cours (feuille, 1 fils, 2 fils) */
+/* Suppression dans l'ABR : gere les 3 cas vus en cours (feuille, 1 fils, 2 fils) */
 ArbrePatient supprimer_patient(ArbrePatient arbre, int id, int *supprime) {
+    if (supprime != NULL) {
+        *supprime = 0; /* par defaut pas trouve */
+    }
     if (arbre == NULL) {
         return NULL;
     }
@@ -84,7 +91,7 @@ ArbrePatient supprimer_patient(ArbrePatient arbre, int id, int *supprime) {
         if (supprime != NULL) {
             *supprime = 1;
         }
-        /* Cas 1 et 2 : feuille ou un seul fils */
+        /* Cas 1 et 2 : pas de fils ou un seul fils, on raccorde direct */
         if (arbre->gauche == NULL) {
             NoeudPatient *tmp = arbre->droite;
             free(arbre);
@@ -94,7 +101,7 @@ ArbrePatient supprimer_patient(ArbrePatient arbre, int id, int *supprime) {
             free(arbre);
             return tmp;
         }
-        /* Cas 3 : deux fils -> on remplace par le minimum du sous-arbre droit */
+        /* Cas 3 : 2 fils -> on remplace par le successeur (minimum a droite) puis on le supprime */
         NoeudPatient *succ = minimum_abr(arbre->droite);
         arbre->data = succ->data;
         arbre->droite = supprimer_patient(arbre->droite, succ->data.id, NULL);
@@ -102,7 +109,7 @@ ArbrePatient supprimer_patient(ArbrePatient arbre, int id, int *supprime) {
     return arbre;
 }
 
-/* Liberation post-ordre (G-D-N) */
+/* Liberation en post-ordre (fils d'abord, parent ensuite pour pas perdre les pointeurs) */
 void liberer_arbre_patients(ArbrePatient arbre) {
     if (arbre == NULL) {
         return;

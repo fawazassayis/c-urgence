@@ -3,7 +3,7 @@
 
 #include "models.h"
 
-/* Callback utilise lors du parcours infixe (ex: remplir un GtkTreeView) */
+/* Fonction passee en parametre au parcours infixe (ex: pour remplir le tableau GTK) */
 typedef void (*PatientCallback)(const Patient *p, void *user_data);
 
 NoeudPatient *creer_noeud_patient(Patient p);
