@@ -11,6 +11,8 @@ Permettre au personnel d'un service d'urgences de suivre le parcours complet d'u
 ```text
 urgences-ensi/
 ├── Makefile
+├── assets/
+│   └── frankenstein.jpg      # Icone de la fenetre et de l'en-tete
 ├── include/
 │   ├── models.h              # Structures de donnees (Patient, Admission, Dossier, Box, ActionUndo)
 │   ├── patient_abr.h         # Module 1 : Gestion des patients (ABR)
@@ -18,7 +20,8 @@ urgences-ensi/
 │   ├── soins_dossiers.h      # Modules 4 & 5 : Prises en charge, dossiers, stats & fichiers
 │   ├── modules_comp.h        # Modules complementaires 1 & 2
 │   └── ui_gtk.h              # Interface graphique GTK 3
-└── src/                      # Implementations correspondantes + main.c
+├── src/                      # Implementations correspondantes + main.c
+└── tests/                    # Tests unitaires backend (sans GTK)
 ```
 
 ## Justification des structures de donnees
@@ -56,6 +59,15 @@ make
 sudo apt install build-essential libgtk-3-dev pkg-config
 make
 ./urgences_app
+```
+
+### Windows (MSYS2 / UCRT64)
+1. Installer [MSYS2](https://www.msys2.org/) puis ouvrir le terminal **MSYS2 UCRT64**.
+2. Installer `gcc`, `make`, `pkg-config` et GTK 3 puis compiler et lancer :
+```bash
+pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-gtk3 mingw-w64-ucrt-x86_64-pkgconf make
+make
+./urgences_app.exe
 ```
 
 ### Tester uniquement la logique C (sans GTK)
