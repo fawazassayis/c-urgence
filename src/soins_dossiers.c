@@ -311,3 +311,29 @@ int exporter_rapport_txt(const SystemeUrgences *sys, const char *chemin_rapport)
     fclose(f);
     return 1;
 }
+
+/* Jeu de donnees initial pratique pour la demonstration au premier lancement */
+void charger_donnees_demo(SystemeUrgences *sys) {
+    Patient exemples[4] = {
+        {1, "Ben Ali",   "Youssef", 64, "22145890", "O+", "Hypertension"},
+        {2, "Trabelsi",  "Amira",   29, "55892104", "A+", "Asthme leger"},
+        {3, "Gharbi",    "Karim",   41, "98331209", "B-", "Aucun"},
+        {4, "Mansouri",  "Nour",    19, "29774512", "AB+", "Allergie penicilline"}
+    };
+    int i;
+    for (i = 0; i < 4; i++) {
+        sys->patients = inserer_patient(sys->patients, exemples[i]);
+    }
+    sys->prochain_id_patient = 5;
+
+    time_t now = time(NULL);
+    Admission adms[3] = {
+        {1, 1, "Douleur thoracique aigue", PRIO_CRITIQUE, now - 120, STATUT_EN_ATTENTE, 0},
+        {2, 2, "Crise d'asthme moderee",   PRIO_URGENT,   now - 300, STATUT_EN_ATTENTE, 0},
+        {3, 4, "Entorse cheville droite",  PRIO_MINEUR,   now - 60,  STATUT_EN_ATTENTE, 0}
+    };
+    for (i = 0; i < 3; i++) {
+        enfiler_admission(sys->files, adms[i]);
+    }
+    sys->prochain_id_admission = 4;
+}
