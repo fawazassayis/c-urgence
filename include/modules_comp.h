@@ -3,11 +3,11 @@
 
 #include "models.h"
 
-/* Module complementaire 1 : Escalade anti-famine & saturation */
+/* Module complementaire 1 : anti-famine (escalade auto) et calcul de saturation */
 int verifier_et_escalader(FileUrgence files[NB_PRIORITES], time_t maintenant, int mode_demo);
 float calculer_saturation(const FileUrgence files[NB_PRIORITES], const BoxSoins boxes[], int nb_boxes, int *niveau_alerte);
 
-/* Module complementaire 2 : Box de soins & Pile LIFO Undo */
+/* Module complementaire 2 : gestion des 6 box et pile d'annulation (Undo) */
 void init_boxes(BoxSoins boxes[MAX_BOXES]);
 int trouver_box_compatible(const BoxSoins boxes[], int nb_boxes, Priorite p);
 void affecter_box(BoxSoins *box, int id_dossier, int id_patient);
