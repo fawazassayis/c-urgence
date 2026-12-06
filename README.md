@@ -30,3 +30,41 @@ urgences-ensi/
 | **Dossiers** | Liste simplement chainee | Nombre de dossiers inconnu a l'avance ; insertion dynamique en $O(1)$ sans limite fixe. |
 | **Historique Undo** | Pile LIFO chainee | Permet d'annuler la derniere action reversible (admission ou mise en soin) en $O(1)$. |
 | **Persistance** | Fichiers binaires (`.dat`) + Texte (`.txt`) | Sauvegarde directe des `struct` (`fwrite`/`fread`) en parcours prefixe pour conserver la forme de l'ABR + rapport lisible (`fprintf`). |
+
+## Modules complementaires concus
+
+### 1. Escalade automatique des priorites (Anti-famine) & Moniteur de saturation
+* **Besoin :** En periode de forte affluence, les patients `P3`/`P4` risquent d'attendre indefiniment et l'equipe manque d'un indicateur global de surcharge.
+* **Fonctionnement :** Un timer GTK verifie periodiquement le temps d'attente (`difftime`). Au-dela des seuils definis (`P4->P3`, `P3->P2`, `P2->P1`), le noeud est detache et re-chaine dynamiquement dans la file superieure. Un indice de saturation (0 a 100%) adapte la couleur du bandeau (`NORMAL`, `TENDU`, `CRITIQUE`).
+* **Astuce soutenance :** Une case *Mode demo* dans le tableau de bord ramene les seuils a 10/15/20 secondes pour demontrer l'escalade en direct.
+
+### 2. Affectation intelligente des box de soins & Moteur d'annulation (Undo)
+* **Besoin :** Un cas `P1 Critique` necessite obligatoirement un box de *Reanimation*, et les erreurs de saisie en urgence doivent pouvoir etre annulees proprement.
+* **Fonctionnement :** 6 box types (`Reanimation`, `Soins Urgents`, `Consultation`) sont alloues selon la compatibilite de priorite. Chaque admission ou prise en charge est empilee sur une pile LIFO (`PileActions`) afin que le bouton **Annuler** libere le box et replace le patient en tete de sa file.
+
+## Compilation et execution
+
+### macOS (Homebrew)
+```bash
+brew install gtk+3 pkg-config
+make
+./urgences_app
+```
+
+### Linux (Ubuntu / Debian)
+```bash
+sudo apt install build-essential libgtk-3-dev pkg-config
+make
+./urgences_app
+```
+
+### Tester uniquement la logique C (sans GTK)
+```bash
+make test
+```
+
+## Repartition de l'equipe
+
+* **Fawaz Assayis (`fawazassayis`)** : Architecture du projet, `models.h`, `Makefile`, interface graphique GTK 3 (`ui_gtk.c` avec rendu natif Cairo + Pango Markup), Modules complementaires 1 & 2 (Escalade/Saturation & Box/Pile Undo) et integration `main.c`.
+* **Sarra Ben Salem (`sarrabensalem517`)** : Module Patients (ABR), Admissions & 4 files de priorite et documentation architecture.
+* **Tesnime Tebourbi (`Tesnimetebourbi2005`)** : Prises en charge, liste chainee des dossiers, statistiques, fichiers binaires/texte, tests et guide d'execution.
